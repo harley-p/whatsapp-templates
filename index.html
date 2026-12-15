@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plantillas WhatsApp · Pulso Training</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen p-6">
+  <header class="text-center mb-6">
+    <p class="text-sm font-semibold uppercase tracking-wide text-amber-600">Pulso Training · CETEMIN Training</p>
+    <h1 class="text-3xl font-bold text-slate-800">Mis Plantillas</h1>
+    <p class="text-slate-500">Mensajes de WhatsApp listos para tus clientes. Usa <code class="text-emerald-700">{nombre}</code> y <code class="text-emerald-700">{curso}</code>.</p>
+  </header>
+
+  <!-- Dos columnas: formulario a la izquierda, tarjetas a la derecha -->
+  <div class="max-w-5xl mx-auto grid gap-6 md:grid-cols-[320px_1fr]">
+
+    <!-- Columna izquierda: acciones (formulario + generador) -->
+    <div class="grid gap-6 self-start">
+      <form id="form-plantilla" class="bg-white p-4 rounded-xl shadow grid gap-2">
+        <h2 class="font-bold text-slate-800">➕ Nueva plantilla</h2>
+        <label for="titulo" class="sr-only">Título</label>
+        <input id="titulo" type="text" placeholder="Título (ej. Bienvenida)" class="p-2 border border-slate-300 rounded">
+        <label for="hashtag" class="sr-only">Hashtags</label>
+        <input id="hashtag" type="text" placeholder="hashtags (ej. ventas preventa)" class="p-2 border border-slate-300 rounded">
+        <label for="mensaje" class="sr-only">Mensaje</label>
+        <textarea id="mensaje" rows="4" placeholder="Mensaje (usa {nombre} y {curso})" class="p-2 border border-slate-300 rounded"></textarea>
+        <button class="bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded transition">Agregar plantilla</button>
+      </form>
+
+      <!-- HU4 · Generador -->
+      <section id="generador" class="bg-white p-4 rounded-xl shadow grid gap-3">
+        <h2 class="font-bold text-slate-800">💬 Usar plantilla</h2>
+        <label class="grid gap-1 text-xs text-slate-500">
+          Plantilla
+          <select id="selector" class="p-2 border border-slate-300 rounded text-slate-800"></select>
+        </label>
+        <label class="grid gap-1 text-xs text-slate-500">
+          Nombre del cliente
+          <input id="valorNombre" type="text" placeholder="ej. Ana" class="p-2 border border-slate-300 rounded text-slate-800">
+        </label>
+        <!-- Logro 3 · segunda variable -->
+        <label class="grid gap-1 text-xs text-slate-500">
+          Curso
+          <input id="valorCurso" type="text" placeholder="ej. Train the Trainer" class="p-2 border border-slate-300 rounded text-slate-800">
+        </label>
+        <button id="btn-generar" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 rounded transition">Generar</button>
+
+        <!-- Resultado: el mensaje final y el botón copiar -->
+        <div class="bg-slate-50 border border-slate-200 rounded p-3 grid gap-2">
+          <p id="mensaje-final" aria-live="polite" class="text-sm text-slate-700 whitespace-pre-wrap min-h-[1.5rem]"></p>
+          <div class="flex items-center justify-end gap-2">
+            <span id="aviso-copia" aria-live="polite" class="text-xs text-emerald-700"></span>
+            <button id="btn-copiar" class="text-xs text-emerald-700 hover:text-emerald-800 font-semibold">📋 Copiar</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Columna derecha: grid de tarjetas (el JS las pinta; empieza vacío) -->
+    <ul id="listaPlantillas" class="grid gap-3 sm:grid-cols-2 content-start"></ul>
+
+  </div>
+
+  <script src="js/models/Template.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
