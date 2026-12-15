@@ -1,73 +1,109 @@
 // =========================================================
 // Pulso Training · Plantillas de WhatsApp para asesores
-// Lab 13 (Code 201): modelado de datos y manipulación de texto
+// Lab 14 (Code 201): interacción y datos derivados
 //
-// El asesor guarda sus mensajes frecuentes (bienvenida, preventa, recordatorio…)
-// con variables como {nombre} y {curso}, y los convierte en el mensaje final.
+// C13: crear y ver plantillas.  C14: editar, eliminar, estadísticas y filtro.
+// "El estado manda; la pantalla solo lo refleja."
 // Hoy todo vive en memoria: si recargas, se pierde (en C15 llega localStorage).
 // =========================================================
 
 
 // ---------------------------------------------------------
-// HU1 · Estado central: la única fuente de verdad
+// Estado central: la única fuente de verdad
 // ---------------------------------------------------------
-const state = { plantillas: [] };
+const state = {
+  plantillas: [],
+  editandoId: null,   // HU2 · id de la plantilla que se está editando (null = creando una nueva)
+  filtro: ""          // HU4 · texto del buscador
+};
 
 function agregarPlantilla(titulo, mensaje, hashtags) {
   const nueva = new Template(titulo, mensaje, hashtags);
-  state.plantillas.push(nueva);   // agrega la nueva plantilla al estado
+  state.plantillas.push(nueva);
 }
 
 
 // ---------------------------------------------------------
-// HU3 · Métodos de String: limpiar y normalizar
+// CRUD inmutable: crear una versión NUEVA del array, sin tocar la original
 // ---------------------------------------------------------
 
-// Un hashtag: sin espacios, en minúscula y siempre con #
+// HU1 · Eliminar con .filter: un array nuevo SIN esa plantilla
+function eliminarPlantilla(id) {
+  state.plantillas = state.plantillas.filter(p => p.id !== id);
+  if (state.editandoId === id) salirDeEdicion();   // si estabas editando la que borraste
+}
+
+// HU2 · Editar con .map + spread: un array nuevo con la plantilla actualizada EN SU LUGAR
+function editarPlantilla(id, cambios) {
+  state.plantillas = state.plantillas.map(p =>
+    p.id === id ? { ...p, ...cambios } : p   // { ...p } copia; ...cambios pisa título, mensaje y hashtags
+  );
+}
+
+
+// ---------------------------------------------------------
+// Métodos de String (C13): limpiar y normalizar
+// ---------------------------------------------------------
 function normalizarHashtag(texto) {
-  const limpio = texto.trim().toLowerCase();            // " Ventas " → "ventas"
-  return limpio.startsWith("#") ? limpio : "#" + limpio; // asegura el #
+  const limpio = texto.trim().toLowerCase();
+  return limpio.startsWith("#") ? limpio : "#" + limpio;
 }
 
-// Varios hashtags escritos en un solo campo: "Ventas  #PREVENTA" → ["#ventas", "#preventa"]
 function normalizarHashtags(texto) {
   return texto
-    .split(" ")                                  // parte el texto en una lista por los espacios
-    .filter(parte => parte.trim() !== "")        // descarta los "huecos" de espacios dobles
-    .map(normalizarHashtag)                      // normaliza cada uno
-    .filter((tag, i, lista) => lista.indexOf(tag) === i);   // sin repetidos (#ventas #VENTAS)
+    .split(" ")
+    .filter(parte => parte.trim() !== "")
+    .map(normalizarHashtag)
+    .filter((tag, i, lista) => lista.indexOf(tag) === i);
 }
 
-
-// ---------------------------------------------------------
-// HU4 · Mensaje final: sustituir variables
-// Logro 3 · Más variables: {nombre} y {curso} encadenando .replaceAll()
-// ---------------------------------------------------------
 function generarMensajeFinal(plantilla, valorNombre, valorCurso) {
   return plantilla.mensaje
-    .replaceAll("{nombre}", valorNombre)   // replaceAll cambia TODAS las apariciones
+    .replaceAll("{nombre}", valorNombre)
     .replaceAll("{curso}", valorCurso);
 }
 
 
 // ---------------------------------------------------------
-// HU2 · Estado → render(): limpia y redibuja TODO desde el estado
+// HU3 · Datos derivados: NO se guardan, se CALCULAN del estado en cada render()
+// Son funciones puras: reciben datos y devuelven un resultado, sin tocar nada más
+// ---------------------------------------------------------
+
+// { "#ventas": 2, "#soporte": 1 } — cada plantilla puede tener varios hashtags
+function contarPorHashtag(plantillas) {
+  return plantillas.reduce((conteo, p) => {
+    p.hashtags.forEach(tag => {
+      conteo[tag] = (conteo[tag] ?? 0) + 1;   // ?? 0: la primera vez el tag aún no existe
+    });
+    return conteo;
+  }, {});
+}
+
+// HU4 · Las plantillas que se VEN: el estado no cambia, solo la vista
+function plantillasVisibles(plantillas, filtro) {
+  const texto = filtro.trim().toLowerCase().replace("#", "");
+  if (texto === "") return plantillas;
+  return plantillas.filter(p => p.hashtags.some(tag => tag.includes(texto)));
+}
+
+
+// ---------------------------------------------------------
+// render(): limpia y redibuja TODO desde el estado
 // ---------------------------------------------------------
 const lista = document.getElementById("listaPlantillas");
-const LARGO_TARJETA = 90;   // Logro 2: caracteres visibles en la tarjeta
+const LARGO_TARJETA = 90;
 
 function crearTarjeta(plantilla) {
-  const fechaTexto = plantilla.fecha.toLocaleDateString("es-PE");   // Date → texto legible
-
-  // Logro 2 · Recortar en la tarjeta para que la rejilla quede pareja
+  // new Date(): la fecha puede venir como texto (después de editar o, en C15, de JSON)
+  const fechaTexto = new Date(plantilla.fecha).toLocaleDateString("es-PE");
   const texto = plantilla.mensaje.length > LARGO_TARJETA
     ? plantilla.mensaje.slice(0, LARGO_TARJETA) + "…"
     : plantilla.mensaje;
+  const enEdicion = plantilla.id === state.editandoId;
 
   const li = document.createElement("li");
-  li.className = "bg-white p-4 rounded-lg shadow flex flex-col";
-  // Estructura con innerHTML; el texto que escribió el usuario se pone con textContent
-  // para que nunca se interprete como HTML
+  li.className = `bg-white p-4 rounded-lg shadow flex flex-col ${enEdicion ? "ring-2 ring-amber-400" : ""}`;
+  // data-id en los botones: así la delegación sabe a qué plantilla pertenece cada clic
   li.innerHTML = `
     <div class="flex items-start justify-between gap-2">
       <strong class="titulo text-slate-800"></strong>
@@ -75,11 +111,19 @@ function crearTarjeta(plantilla) {
     </div>
     <p class="mensaje text-sm text-slate-600 mt-1 whitespace-pre-wrap"></p>
     <div class="etiquetas flex flex-wrap gap-1 mt-2"></div>
-    <p class="mt-auto pt-2 text-xs text-slate-400">${plantilla.mensaje.length} caracteres</p>`;   // Logro 1
+    <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+      <span class="text-xs text-slate-400">${plantilla.mensaje.length} caracteres</span>
+      <span class="flex gap-3">
+        <button type="button" class="btn-editar text-xs font-semibold text-amber-700 hover:text-amber-800" data-id="${plantilla.id}">✏️ Editar</button>
+        <button type="button" class="btn-eliminar text-xs font-semibold text-red-600 hover:text-red-700" data-id="${plantilla.id}">🗑️ Eliminar</button>
+      </span>
+    </div>`;
   li.querySelector(".titulo").textContent = plantilla.titulo;
   li.querySelector(".mensaje").textContent = texto;
+  // aria-label con el título: el lector de pantalla dice "Eliminar Bienvenida a un curso"
+  li.querySelector(".btn-editar").setAttribute("aria-label", `Editar ${plantilla.titulo}`);
+  li.querySelector(".btn-eliminar").setAttribute("aria-label", `Eliminar ${plantilla.titulo}`);
 
-  // Los hashtags como etiquetas separadas
   const etiquetas = li.querySelector(".etiquetas");
   plantilla.hashtags.forEach(tag => {
     const span = document.createElement("span");
@@ -92,40 +136,119 @@ function crearTarjeta(plantilla) {
 }
 
 function render() {
-  lista.innerHTML = "";                                  // 1. limpia lo anterior
+  lista.innerHTML = "";
+
+  const visibles = plantillasVisibles(state.plantillas, state.filtro);   // HU4 · vista derivada
 
   if (state.plantillas.length === 0) {
     lista.innerHTML = `<li class="text-slate-500 sm:col-span-2">Aún no tienes plantillas. Crea la primera con el formulario.</li>`;
+  } else if (visibles.length === 0) {
+    const vacio = document.createElement("li");
+    vacio.className = "text-slate-500 sm:col-span-2";
+    vacio.textContent = `🔍 Ninguna plantilla tiene un hashtag con "${state.filtro.trim()}".`;
+    lista.appendChild(vacio);
   }
 
-  state.plantillas.forEach(function (plantilla) {
-    lista.appendChild(crearTarjeta(plantilla));          // 2. agrega un nodo por dato
-  });
+  visibles.forEach(p => lista.appendChild(crearTarjeta(p)));
 
-  renderSelector();                                      // el <select> también refleja el estado
+  renderSelector();
+  renderStats();   // HU3 · al final de render(): siempre al día
 }
 
-// Llena el <select> del generador: value = posición de la plantilla en el array
+// HU3 · Panel de estadísticas
+const total = document.getElementById("total");
+const conteoHashtags = document.getElementById("conteo-hashtags");
+
+function renderStats() {
+  // Cuenta el ESTADO REAL, no las visibles: el total no baja al filtrar
+  total.textContent = `${state.plantillas.length} plantilla(s)`;
+
+  const conteo = contarPorHashtag(state.plantillas);
+  // Object.entries convierte { "#ventas": 2 } en [["#ventas", 2]]; se ordena de mayor a menor
+  const filas = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
+
+  conteoHashtags.innerHTML = "";
+  filas.forEach(([tag, cantidad]) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.dataset.tag = tag;   // Extra · al hacer clic, filtra por ese hashtag
+    chip.className = "text-xs bg-slate-100 hover:bg-emerald-100 text-slate-700 px-2 py-0.5 rounded-full transition";
+    chip.textContent = `${tag} · ${cantidad}`;
+    conteoHashtags.appendChild(chip);
+  });
+}
+
 const selector = document.getElementById("selector");
 
 function renderSelector() {
-  selector.innerHTML = state.plantillas
-    .map((plantilla, indice) => `<option value="${indice}"></option>`)
-    .join("");
-  // el título lo pone textContent (texto del usuario)
-  selector.querySelectorAll("option").forEach((opcion, indice) => {
-    opcion.textContent = state.plantillas[indice].titulo;
+  const elegido = selector.value;   // conserva la elección al redibujar
+  selector.innerHTML = "";
+  state.plantillas.forEach(p => {
+    const opcion = document.createElement("option");
+    opcion.value = p.id;            // C14: por id (antes, la posición en el array, que cambia al eliminar)
+    opcion.textContent = p.titulo;
+    selector.appendChild(opcion);
   });
+  if (state.plantillas.some(p => p.id === elegido)) selector.value = elegido;
 }
 
 
 // ---------------------------------------------------------
-// Formulario: limpiar → validar → agregar → render
+// HU1 + HU2 · DELEGACIÓN DE EVENTOS
+// Un solo listener en la <ul> atiende los clics de TODAS las tarjetas.
+// Sobrevive a cada render(), porque la <ul> nunca se borra: solo su contenido.
+// ---------------------------------------------------------
+lista.addEventListener("click", function (e) {
+  const id = e.target.dataset.id;   // dataset.id siempre es texto, igual que plantilla.id
+
+  if (e.target.classList.contains("btn-eliminar")) {
+    const plantilla = state.plantillas.find(p => p.id === id);
+    if (!confirm(`¿Eliminar la plantilla "${plantilla.titulo}"?`)) return;
+    eliminarPlantilla(id);
+    render();
+  }
+
+  if (e.target.classList.contains("btn-editar")) {
+    cargarEnFormulario(id);
+  }
+});
+
+
+// ---------------------------------------------------------
+// Formulario: crea o, si hay editandoId, actualiza
 // ---------------------------------------------------------
 const form = document.getElementById("form-plantilla");
 const titulo = document.getElementById("titulo");
 const hashtag = document.getElementById("hashtag");
 const mensaje = document.getElementById("mensaje");
+const tituloForm = document.getElementById("titulo-form");
+const botonGuardar = document.getElementById("btn-guardar");
+const botonCancelar = document.getElementById("btn-cancelar");
+
+// HU2 · lleva los datos de la plantilla al formulario y entra en modo edición
+function cargarEnFormulario(id) {
+  const plantilla = state.plantillas.find(p => p.id === id);
+  state.editandoId = id;
+  titulo.value = plantilla.titulo;
+  mensaje.value = plantilla.mensaje;
+  hashtag.value = plantilla.hashtags.join(" ");   // join: la inversa de split
+
+  tituloForm.textContent = "✏️ Editar plantilla";
+  botonGuardar.textContent = "Guardar cambios";
+  botonGuardar.classList.replace("bg-emerald-600", "bg-amber-500");
+  botonCancelar.classList.remove("hidden");
+  render();          // resalta la tarjeta que se edita
+  titulo.focus();
+}
+
+function salirDeEdicion() {
+  state.editandoId = null;
+  form.reset();
+  tituloForm.textContent = "➕ Nueva plantilla";
+  botonGuardar.textContent = "Agregar plantilla";
+  botonGuardar.classList.replace("bg-amber-500", "bg-emerald-600");
+  botonCancelar.classList.add("hidden");
+}
 
 form.addEventListener("submit", function (evento) {
   evento.preventDefault();
@@ -133,56 +256,92 @@ form.addEventListener("submit", function (evento) {
   const tituloTexto = titulo.value.trim();
   const mensajeTexto = mensaje.value.trim();
 
-  if (tituloTexto.length === 0 || mensajeTexto.length === 0) {   // validación
+  if (tituloTexto.length === 0 || mensajeTexto.length === 0) {
     alert("Título y mensaje son obligatorios");
     return;
   }
 
-  // Si no escribe hashtag, queda sin etiquetas (en vez de un "#" suelto)
-  agregarPlantilla(tituloTexto, mensajeTexto, normalizarHashtags(hashtag.value));
-  render();       // ← el estado cambió, redibujamos
-  form.reset();
+  const hashtags = normalizarHashtags(hashtag.value);
+
+  if (state.editandoId) {
+    // HU2 · actualiza EN SU LUGAR (no crea una copia nueva)
+    editarPlantilla(state.editandoId, { titulo: tituloTexto, mensaje: mensajeTexto, hashtags });
+  } else {
+    agregarPlantilla(tituloTexto, mensajeTexto, hashtags);
+  }
+
+  salirDeEdicion();
+  render();
   titulo.focus();
+});
+
+botonCancelar.addEventListener("click", function () {
+  salirDeEdicion();
+  render();
 });
 
 
 // ---------------------------------------------------------
-// HU4 · Generador: elegir plantilla + datos reales → mensaje final → copiar
+// HU4 · Filtro por hashtag: reacciona mientras escribes
+// ---------------------------------------------------------
+const buscador = document.getElementById("buscador");
+
+buscador.addEventListener("input", function () {
+  state.filtro = buscador.value;   // el filtro también es parte del estado
+  render();
+});
+
+// Extra · clic en un hashtag del panel → filtra por él (otra vez delegación)
+conteoHashtags.addEventListener("click", function (e) {
+  const tag = e.target.dataset.tag;
+  if (!tag) return;
+  state.filtro = buscador.value = tag;
+  render();
+});
+
+
+// ---------------------------------------------------------
+// Generador (C13): elegir plantilla + datos reales → mensaje final → copiar
 // ---------------------------------------------------------
 const salida = document.getElementById("mensaje-final");
 const avisoCopia = document.getElementById("aviso-copia");
 
 document.getElementById("btn-generar").addEventListener("click", function () {
-  const plantilla = state.plantillas[Number(selector.value)];   // la elegida en el select
+  const plantilla = state.plantillas.find(p => p.id === selector.value);
   if (!plantilla) {
     salida.textContent = "Primero crea una plantilla.";
     return;
   }
   const nombre = document.getElementById("valorNombre").value.trim();
   const curso = document.getElementById("valorCurso").value.trim();
-  salida.textContent = generarMensajeFinal(plantilla, nombre, curso);   // mensaje completo, sin recortar
+  salida.textContent = generarMensajeFinal(plantilla, nombre, curso);
   avisoCopia.textContent = "";
 });
 
 document.getElementById("btn-copiar").addEventListener("click", async function () {
   if (salida.textContent === "") return;
-  await navigator.clipboard.writeText(salida.textContent);   // lleva el texto al portapapeles
-  avisoCopia.textContent = "✅ Copiado";                     // confirmación visible
+  await navigator.clipboard.writeText(salida.textContent);
+  avisoCopia.textContent = "✅ Copiado";
 });
 
 
 // ---------------------------------------------------------
-// Plantillas de ejemplo para empezar (viven en memoria: se recrean al recargar)
+// Plantillas de ejemplo (viven en memoria: se recrean al recargar)
 // ---------------------------------------------------------
 agregarPlantilla(
   "Bienvenida a un curso",
   "Hola {nombre}, gracias por tu interés en {curso} de CETEMIN Training. Te comparto la información del curso. ¿Te gustaría que te reserve una vacante?",
-  normalizarHashtags("bienvenida Ventas")
+  normalizarHashtags("bienvenida ventas")
 );
 agregarPlantilla(
   "Recordatorio de preventa",
   "Hola {nombre}, te recuerdo que la preventa de {curso} vence esta semana. Aprovecha el precio especial e inscríbete hoy.",
-  normalizarHashtags("#PREVENTA  recordatorio")
+  normalizarHashtags("ventas preventa")
+);
+agregarPlantilla(
+  "Envío de certificado",
+  "Hola {nombre}, tu certificado de {curso} ya está disponible. Si tienes algún inconveniente para descargarlo, escríbeme por aquí.",
+  normalizarHashtags("soporte")
 );
 
 render();

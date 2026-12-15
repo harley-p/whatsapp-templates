@@ -20,14 +20,16 @@
     <!-- Columna izquierda: acciones (formulario + generador) -->
     <div class="grid gap-6 self-start">
       <form id="form-plantilla" class="bg-white p-4 rounded-xl shadow grid gap-2">
-        <h2 class="font-bold text-slate-800">➕ Nueva plantilla</h2>
+        <h2 id="titulo-form" class="font-bold text-slate-800">➕ Nueva plantilla</h2>
         <label for="titulo" class="sr-only">Título</label>
         <input id="titulo" type="text" placeholder="Título (ej. Bienvenida)" class="p-2 border border-slate-300 rounded">
         <label for="hashtag" class="sr-only">Hashtags</label>
         <input id="hashtag" type="text" placeholder="hashtags (ej. ventas preventa)" class="p-2 border border-slate-300 rounded">
         <label for="mensaje" class="sr-only">Mensaje</label>
         <textarea id="mensaje" rows="4" placeholder="Mensaje (usa {nombre} y {curso})" class="p-2 border border-slate-300 rounded"></textarea>
-        <button class="bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded transition">Agregar plantilla</button>
+        <button id="btn-guardar" class="bg-emerald-600 hover:brightness-110 text-white py-2 rounded transition">Agregar plantilla</button>
+        <!-- HU2 · solo visible en modo edición -->
+        <button id="btn-cancelar" type="button" class="hidden text-sm text-slate-500 hover:text-slate-700 underline">Cancelar edición</button>
       </form>
 
       <!-- HU4 · Generador -->
@@ -59,8 +61,26 @@
       </section>
     </div>
 
-    <!-- Columna derecha: grid de tarjetas (el JS las pinta; empieza vacío) -->
-    <ul id="listaPlantillas" class="grid gap-3 sm:grid-cols-2 content-start"></ul>
+    <!-- Columna derecha: buscador + panel de estadísticas + grid de tarjetas -->
+    <div class="grid gap-4 content-start">
+
+      <!-- HU4 · Filtro por hashtag -->
+      <div>
+        <label for="buscador" class="sr-only">Filtrar por hashtag</label>
+        <input id="buscador" type="search" placeholder="🔍 Filtra por hashtag (ej. ventas)"
+          class="w-full p-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+      </div>
+
+      <!-- HU3 · Panel de datos derivados: se calculan en cada render(), no se guardan -->
+      <section class="bg-white p-4 rounded-xl shadow">
+        <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Resumen</h2>
+        <p id="total" class="text-lg font-bold text-slate-800"></p>
+        <div id="conteo-hashtags" class="flex flex-wrap gap-1 mt-2"></div>
+      </section>
+
+      <!-- La lista: el JS la pinta (empieza vacía). Un solo listener aquí atiende todas las tarjetas -->
+      <ul id="listaPlantillas" class="grid gap-3 sm:grid-cols-2 content-start"></ul>
+    </div>
 
   </div>
 
