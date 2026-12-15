@@ -64,11 +64,22 @@
     <!-- Columna derecha: buscador + panel de estadísticas + grid de tarjetas -->
     <div class="grid gap-4 content-start">
 
-      <!-- HU4 · Filtro por hashtag -->
-      <div>
-        <label for="buscador" class="sr-only">Filtrar por hashtag</label>
-        <input id="buscador" type="search" placeholder="🔍 Filtra por hashtag (ej. ventas)"
-          class="w-full p-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+      <!-- Filtro por hashtag + C16 · HU4 · orden -->
+      <div class="flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <label for="buscador" class="sr-only">Filtrar por hashtag</label>
+          <input id="buscador" type="text" placeholder="🔍 Filtra por hashtag (ej. ventas)"
+            class="w-full p-2 pr-9 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <!-- C16 · Logro 3 · limpiar filtro (solo visible si hay texto) -->
+          <button id="btn-limpiar" type="button" aria-label="Limpiar filtro"
+            class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition">✕</button>
+        </div>
+        <label for="orden" class="sr-only">Ordenar plantillas</label>
+        <select id="orden" class="sm:w-48 p-2 bg-white border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="recientes">Más recientes</option>
+          <option value="antiguas">Más antiguas</option>
+          <option value="alfabetico">Título (A–Z)</option>
+        </select>
       </div>
 
       <!-- HU3 · Panel de datos derivados: se calculan en cada render(), no se guardan -->
@@ -98,8 +109,20 @@
 
   </div>
 
-  <script src="js/models/Template.js"></script>
-  <script src="js/persistence.js"></script>   <!-- ← C15: antes de app.js -->
-  <script src="js/app.js"></script>
+  <!-- C16 · HU1 · Modal de confirmación propio (empieza oculto con "hidden") -->
+  <div id="modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+    role="dialog" aria-modal="true" aria-labelledby="modal-texto">
+    <div class="bg-white p-6 rounded-2xl shadow-xl max-w-sm w-full text-center">
+      <div class="text-3xl mb-2" aria-hidden="true">🗑️</div>
+      <p id="modal-texto" class="text-slate-700 mb-5">¿Seguro?</p>
+      <div class="flex gap-2 justify-center">
+        <button id="modal-cancelar" type="button" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Cancelar</button>
+        <button id="modal-confirmar" type="button" class="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 transition">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- C16 · HU3 · UN solo script como módulo: app.js importa lo demás (state, storage, ui) -->
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
