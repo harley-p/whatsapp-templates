@@ -14,7 +14,7 @@ Forma parte de *Pulso Training* (Proyecto High Potential 2026) y se construye du
 4. **Usar plantilla:** elige la plantilla, escribe el nombre del cliente y el curso, y pulsa **Generar**.
 5. Pulsa **📋 Copiar** y pega el mensaje en WhatsApp.
 
-> Por ahora todo vive en memoria: al recargar la página se pierden las plantillas creadas (la persistencia con `localStorage` llega en la clase 15).
+> Las plantillas y el filtro **se guardan solos** en este navegador: sobreviven al recargar o cerrar la pestaña. **Vaciar todo** borra todo (pide confirmación).
 
 ## La clase `Template`
 
@@ -79,6 +79,66 @@ function contarPorHashtag(plantillas) {
 
 El filtro funciona igual: `plantillasVisibles(state.plantillas, state.filtro)` devuelve una **vista** derivada con `.filter` y `.some`, sin modificar el estado.
 
+## Persistencia con JSON y localStorage (Lab 15)
+
+Toda la persistencia vive en `js/persistence.js`, que se carga **antes** de `app.js`.
+
+### Cómo se guarda
+
+`localStorage` solo guarda **texto**, así que el array de plantillas se convierte con `JSON.stringify`. `guardar()` se llama al final de `render()`: como todo cambio (agregar, editar, eliminar, filtrar) termina en `render()`, el guardado ocurre solo, sin botón.
+
+```js
+function guardar() {
+  state.plantillas.length === 0
+    ? localStorage.removeItem(CLAVE)                                   // nada que guardar: borra la clave
+    : localStorage.setItem(CLAVE, JSON.stringify(state.plantillas));  // objeto → texto
+  localStorage.setItem(CLAVE_FILTRO, state.filtro ?? "");            // el filtro ya es texto
+}
+```
+
+- Si no quedan plantillas se usa `removeItem`: así **Vaciar todo** deja el almacenamiento realmente limpio, no con `[]`.
+- El filtro va en una segunda clave y **sin** `JSON.stringify`, porque ya es texto.
+- `setItem` va dentro de `try/catch` por si el almacenamiento está lleno o bloqueado; el indicador `#estado` muestra "Guardado ✓", "Vacío" o el aviso de error.
+
+### Cómo se carga
+
+Al abrir la app: `state.plantillas = cargar()`, `state.filtro = cargarFiltro()` (que también se escribe en el buscador) y un `render()`.
+
+```js
+function cargar() {
+  const guardado = localStorage.getItem(CLAVE);   // texto, o null la primera vez
+  if (!guardado) return [];
+  try {
+    return JSON.parse(guardado);                   // texto → objeto
+  } catch (error) {
+    console.warn("Datos corruptos, empiezo de cero:", error);
+    return [];
+  }
+}
+```
+
+### ¿Por qué `try/catch` al parsear?
+
+`JSON.parse` **lanza un error** si el texto no es JSON válido. El usuario no toca el código, pero lo guardado sí puede dañarse: una edición manual en DevTools, otra pestaña o una versión anterior de la app. Sin `try/catch`, un solo dato dañado dejaría la pantalla en blanco **cada vez** que se abre la app. Con `try/catch`, la app avisa en la consola, arranca vacía y sigue usable.
+
+Además, `cargar()` revisa que lo leído sea una **lista** de plantillas con título y mensaje: un JSON válido pero con otra forma (por ejemplo `123`) también se descarta.
+
+### Cuidado con las fechas
+
+JSON no guarda objetos `Date`: los convierte en texto (`"2026-12-14T…Z"`). Al mostrar, la fecha se "rehidrata" con `new Date(plantilla.fecha).toLocaleDateString("es-PE")`.
+
+### Claves usadas
+
+| Clave | Contenido |
+|---|---|
+| `whatsapp-templates` | Las plantillas, en JSON |
+| `whatsapp-templates-filtro` | El texto del buscador |
+| `whatsapp-templates-visitas` | Cuántas veces se abrió la app (Logro 2) |
+
+Las plantillas de ejemplo solo se crean en la **primera** visita; si luego vacías todo, no vuelven a aparecer.
+
+**Logros:** 1) botón **Ver JSON**, que muestra `JSON.stringify(state.plantillas, null, 2)` en la consola · 2) contador persistente de aperturas · 3) `editadaEl`, la fecha de la última edición, visible en la tarjeta y guardada.
+
 ## Métodos de String usados
 
 | Método | Para qué |
@@ -106,5 +166,6 @@ El filtro funciona igual: `plantillasVisibles(state.plantillas, state.filtro)` d
 
 - HTML + Tailwind CSS (Play CDN)
 - JavaScript: `class`, estado central, patrón `render()`, métodos de String y `Date`
+- `localStorage` + `JSON.stringify` / `JSON.parse`
 - API del portapapeles (`navigator.clipboard.writeText`)
 - GitHub Pages
