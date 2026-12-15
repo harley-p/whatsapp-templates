@@ -48,6 +48,11 @@
           Curso
           <input id="valorCurso" type="text" placeholder="ej. Train the Trainer" class="p-2 border border-slate-300 rounded text-slate-800">
         </label>
+        <!-- HU propia 1 · celular del cliente para enviar directo -->
+        <label class="grid gap-1 text-xs text-slate-500">
+          Celular del cliente (opcional)
+          <input id="valorCelular" type="tel" inputmode="numeric" placeholder="ej. 938 381 902" aria-describedby="aviso-envio" class="p-2 border border-slate-300 rounded text-slate-800">
+        </label>
         <button id="btn-generar" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 rounded transition">Generar</button>
 
         <!-- Resultado: el mensaje final y el botón copiar -->
@@ -58,6 +63,11 @@
             <button id="btn-copiar" class="text-xs text-emerald-700 hover:text-emerald-800 font-semibold">📋 Copiar</button>
           </div>
         </div>
+        <!-- HU propia 1 · abre WhatsApp con el mensaje ya escrito -->
+        <button id="btn-enviar" type="button" class="flex items-center justify-center gap-2 border-2 border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-medium py-2 rounded transition">
+          <span aria-hidden="true">📲</span> Enviar por WhatsApp
+        </button>
+        <p id="aviso-envio" aria-live="polite" class="text-xs text-slate-500 -mt-1"></p>
       </section>
     </div>
 
