@@ -32,7 +32,7 @@ if (visitas === 1 && state.plantillas.length === 0) {
   );
   agregarPlantilla(
     "Recordatorio de preventa",
-    "Hola {nombre}, te recuerdo que la preventa de {curso} vence esta semana. Aprovecha el precio especial e inscríbete hoy.",
+    "Hola {nombre}, te recuerdo que la preventa de {curso} ({horas}) vence esta semana: {preventa} en lugar de {precio}. ¿Te reservo la vacante?",
     normalizarHashtags("ventas preventa")
   );
   agregarPlantilla(

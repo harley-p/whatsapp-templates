@@ -8,11 +8,11 @@ Forma parte de *Pulso Training* (Proyecto High Potential 2026) y se construye du
 
 ## Cómo usarlo
 
-1. **Nueva plantilla:** escribe un título, uno o varios hashtags y el mensaje usando `{nombre}` y `{curso}`.
+1. **Nueva plantilla:** escribe un título, uno o varios hashtags y el mensaje usando las variables `{nombre}`, `{curso}`, `{precio}`, `{preventa}` y `{horas}`.
 2. **Editar / Eliminar:** cada tarjeta tiene ✏️ **Editar** (carga la plantilla en el formulario) y 🗑️ **Eliminar** (pide confirmación en una ventana propia).
 3. **Filtrar:** escribe en el buscador (ej. `vent`) o haz clic en un hashtag del **Resumen** para ver solo esas plantillas. La **✕** limpia el filtro.
 4. **Ordenar:** elige **Más recientes**, **Más antiguas** o **Título (A–Z)**.
-5. **Usar plantilla:** elige la plantilla, escribe el nombre del cliente y el curso, y pulsa **Generar**.
+5. **Usar plantilla:** elige la plantilla, escribe el nombre del cliente, elige el curso de las sugerencias del catálogo y pulsa **Generar**.
 6. Pulsa **📋 Copiar** y pega el mensaje en WhatsApp, o escribe el celular del cliente y pulsa **📲 Enviar por WhatsApp**: se abre el chat con el mensaje ya escrito.
 
 > Las plantillas, el filtro y el orden **se guardan solos** en este navegador: sobreviven al recargar o cerrar la pestaña. **Vaciar todo** borra todo (pide confirmación).
@@ -43,6 +43,7 @@ js/
 ├── storage.js           ← localStorage + JSON (guardar / cargar, con try/catch)
 ├── ui.js                ← todo lo que toca el DOM: render(), modal, formulario, listeners
 ├── whatsapp.js          ← HU propia 1: limpiar y validar el celular, armar el enlace wa.me
+├── catalogo.js          ← HU propia 2: cursos de CETEMIN Training y variables {precio}, {preventa}, {horas}
 └── models/Template.js   ← la clase Template
 ```
 
@@ -53,6 +54,7 @@ js/
 | `storage.js` | `CLAVE`, `CLAVE_FILTRO`, `CLAVE_ORDEN`, `guardar`, `cargar`, `cargarFiltro`, `cargarOrden`, `contarVisita` | No | **Sí** |
 | `ui.js` | `render`, `mostrarVisitas` | **Sí** | No (llama a `guardar()`) |
 | `whatsapp.js` | `limpiarCelular`, `esCelularValido`, `crearEnlaceWhatsApp` | No | No |
+| `catalogo.js` | `CURSOS`, `buscarCurso`, `formatearSoles`, `aplicarDatosCurso`, `variablesPendientes` | No | No |
 | `app.js` | nada: solo importa y arranca | No | No |
 
 Quién importa a quién:
@@ -60,7 +62,7 @@ Quién importa a quién:
 ```
 app.js ──► state.js   ──► models/Template.js
        ──► storage.js ──► state.js
-       ──► ui.js      ──► state.js + storage.js + whatsapp.js
+       ──► ui.js      ──► state.js + storage.js + whatsapp.js + catalogo.js
 ```
 
 **Lo que se gana:**
@@ -94,6 +96,34 @@ export function crearEnlaceWhatsApp(celular, mensaje) {
 ```
 
 `encodeURIComponent` convierte espacios, tildes, `¿` y comas en un formato seguro para un enlace (por ejemplo, `interés` → `inter%C3%A9s`). El celular **no se guarda** en `localStorage`: es un dato personal del cliente y solo se usa en ese momento.
+
+### HU propia 2 · Cursos del catálogo con precio
+
+> **Como** asesor comercial de CETEMIN Training, **quiero** elegir el curso del catálogo y que el mensaje incluya su precio, su precio de preventa y sus horas **para** no equivocarme al escribir los montos y responder más rápido.
+
+**Criterios de aceptación:**
+
+- Al escribir en el campo **Curso** se sugieren los 4 cursos reales del catálogo.
+- Al elegir un curso, debajo se muestra su tipo, sus horas, su precio y su precio de preventa.
+- Las variables `{precio}`, `{preventa}` y `{horas}` se reemplazan con los datos del curso (`S/ 1,250`, `S/ 1,100`, `36 horas`), y `{curso}` usa el nombre oficial.
+- Si el curso no está en el catálogo y quedó alguna variable sin reemplazar, se muestra un aviso y **no se permite enviar** por WhatsApp.
+
+| Curso | Horas | Precio | Preventa |
+|---|---|---|---|
+| Fundamentos de QA/QC en minería | 48 | S/ 950 | S/ 870 |
+| Eficiencia y seguridad en procesos de voladura | 24 | S/ 530 | S/ 470 |
+| Train the Trainer | 36 | S/ 1,250 | S/ 1,100 |
+| Programa de actualización en cierre de minas y rehabilitación minera | 36 | S/ 4,000 | S/ 3,000 |
+
+**Cómo funciona:** los datos viven en `js/catalogo.js` (los mismos del Catálogo de cursos del Módulo 3). El campo Curso usa un `<datalist>` que `ui.js` llena con `CURSOS.forEach`. Al generar:
+
+```js
+const datosCurso = buscarCurso(campoCurso.value);        // .find → el curso o undefined
+const curso = datosCurso?.nombre ?? campoCurso.value.trim();
+const mensajeFinal = aplicarDatosCurso(generarMensajeFinal(plantilla, nombre, curso), datosCurso);
+```
+
+`variablesPendientes()` busca con una expresión regular (`/\{\w+\}/g`) lo que quedó entre llaves, para avisar antes de enviar un mensaje con `{precio}` sin completar.
 
 ## La clase `Template`
 

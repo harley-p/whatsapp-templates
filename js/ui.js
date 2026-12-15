@@ -15,6 +15,7 @@ import {
 } from "./state.js";
 import { guardar } from "./storage.js";
 import { limpiarCelular, esCelularValido, crearEnlaceWhatsApp } from "./whatsapp.js";   // HU propia 1
+import { CURSOS, buscarCurso, formatearSoles, aplicarDatosCurso, variablesPendientes } from "./catalogo.js";   // HU propia 2
 
 // Con type="module" el script se ejecuta cuando el HTML ya está listo:
 // estos getElementById siempre encuentran sus elementos.
@@ -343,6 +344,25 @@ selectorOrden.addEventListener("change", function (evento) {
 const salida = document.getElementById("mensaje-final");
 const avisoCopia = document.getElementById("aviso-copia");
 const avisoEnvio = document.getElementById("aviso-envio");
+const avisoVariables = document.getElementById("aviso-variables");
+const campoCurso = document.getElementById("valorCurso");
+const infoCurso = document.getElementById("info-curso");
+
+// HU propia 2 · Llenar las sugerencias del campo Curso con el catálogo (una sola vez)
+const listaCursos = document.getElementById("lista-cursos");
+CURSOS.forEach(curso => {
+  const opcion = document.createElement("option");
+  opcion.value = curso.nombre;
+  listaCursos.appendChild(opcion);
+});
+
+// Al elegir o escribir un curso, muestra sus datos debajo del campo
+campoCurso.addEventListener("input", function () {
+  const curso = buscarCurso(campoCurso.value);
+  infoCurso.textContent = curso
+    ? `${curso.tipo} · ${curso.horas} h · ${formatearSoles(curso.precio)} (preventa ${formatearSoles(curso.preventa)})`
+    : "";
+});
 
 // Arma el mensaje con lo que hay AHORA en el formulario (o null si no hay plantilla).
 // La usan "Generar" y "Enviar": así nunca se envía un mensaje desactualizado.
@@ -353,10 +373,20 @@ function generarDesdeFormulario() {
     return null;
   }
   const nombre = document.getElementById("valorNombre").value.trim();
-  const curso = document.getElementById("valorCurso").value.trim();
-  const mensajeFinal = generarMensajeFinal(plantilla, nombre, curso);
+  const datosCurso = buscarCurso(campoCurso.value);   // HU propia 2 · el curso del catálogo, o undefined
+  // si está en el catálogo se usa su nombre oficial ("train the trainer" → "Train the Trainer")
+  const curso = datosCurso?.nombre ?? campoCurso.value.trim();
+  // 1) {nombre} y {curso} (C13)  →  2) {precio}, {preventa}, {horas} si el curso está en el catálogo
+  const mensajeFinal = aplicarDatosCurso(generarMensajeFinal(plantilla, nombre, curso), datosCurso);
   salida.textContent = mensajeFinal;
   avisoCopia.textContent = "";
+
+  // HU propia 2 · si quedó algo como {precio}, avisarlo (no se envía así a un cliente)
+  const pendientes = variablesPendientes(mensajeFinal);
+  avisoVariables.textContent = pendientes.length > 0
+    ? `⚠️ Falta completar ${pendientes.join(", ")}. Elige un curso del catálogo.`
+    : "";
+  avisoVariables.classList.toggle("hidden", pendientes.length === 0);
   return mensajeFinal;
 }
 
@@ -372,6 +402,14 @@ document.getElementById("btn-copiar").addEventListener("click", async function (
 document.getElementById("btn-enviar").addEventListener("click", function () {
   const mensajeFinal = generarDesdeFormulario();
   if (!mensajeFinal) return;
+
+  // HU propia 2 · no se envía un mensaje con variables sin reemplazar
+  if (variablesPendientes(mensajeFinal).length > 0) {
+    avisoEnvio.textContent = "⚠️ Completa el mensaje antes de enviarlo.";
+    avisoEnvio.classList.add("text-red-600");
+    campoCurso.focus();
+    return;
+  }
 
   const celular = limpiarCelular(document.getElementById("valorCelular").value);
   if (!esCelularValido(celular)) {
