@@ -13,7 +13,7 @@ Forma parte de *Pulso Training* (Proyecto High Potential 2026) y se construye du
 3. **Filtrar:** escribe en el buscador (ej. `vent`) o haz clic en un hashtag del **Resumen** para ver solo esas plantillas. La **✕** limpia el filtro.
 4. **Ordenar:** elige **Más recientes**, **Más antiguas** o **Título (A–Z)**.
 5. **Usar plantilla:** elige la plantilla, escribe el nombre del cliente y el curso, y pulsa **Generar**.
-6. Pulsa **📋 Copiar** y pega el mensaje en WhatsApp.
+6. Pulsa **📋 Copiar** y pega el mensaje en WhatsApp, o escribe el celular del cliente y pulsa **📲 Enviar por WhatsApp**: se abre el chat con el mensaje ya escrito.
 
 > Las plantillas, el filtro y el orden **se guardan solos** en este navegador: sobreviven al recargar o cerrar la pestaña. **Vaciar todo** borra todo (pide confirmación).
 
@@ -42,6 +42,7 @@ js/
 ├── state.js             ← estado central, CRUD inmutable, métodos de texto, datos derivados, orden
 ├── storage.js           ← localStorage + JSON (guardar / cargar, con try/catch)
 ├── ui.js                ← todo lo que toca el DOM: render(), modal, formulario, listeners
+├── whatsapp.js          ← HU propia 1: limpiar y validar el celular, armar el enlace wa.me
 └── models/Template.js   ← la clase Template
 ```
 
@@ -51,6 +52,7 @@ js/
 | `state.js` | `state`, `agregarPlantilla`, `quitarPlantilla`, `editarPlantilla`, `vaciarPlantillas`, `normalizarHashtag(s)`, `generarMensajeFinal`, `contarPorHashtag`, `plantillasVisibles` | No | No |
 | `storage.js` | `CLAVE`, `CLAVE_FILTRO`, `CLAVE_ORDEN`, `guardar`, `cargar`, `cargarFiltro`, `cargarOrden`, `contarVisita` | No | **Sí** |
 | `ui.js` | `render`, `mostrarVisitas` | **Sí** | No (llama a `guardar()`) |
+| `whatsapp.js` | `limpiarCelular`, `esCelularValido`, `crearEnlaceWhatsApp` | No | No |
 | `app.js` | nada: solo importa y arranca | No | No |
 
 Quién importa a quién:
@@ -58,7 +60,7 @@ Quién importa a quién:
 ```
 app.js ──► state.js   ──► models/Template.js
        ──► storage.js ──► state.js
-       ──► ui.js      ──► state.js + storage.js
+       ──► ui.js      ──► state.js + storage.js + whatsapp.js
 ```
 
 **Lo que se gana:**
@@ -69,6 +71,29 @@ app.js ──► state.js   ──► models/Template.js
 - **Separación de responsabilidades:** `guardar()` solo persiste y devuelve `true`/`false`; el mensaje "Guardado ✓" lo pinta `render()` en `ui.js`.
 
 Ejemplo: agregar el orden (HU4) solo tocó `state.js` (la lógica) y `ui.js` (el selector), sin enredar el resto.
+
+## Historias de usuario propias
+
+### HU propia 1 · Enviar por WhatsApp
+
+> **Como** asesor comercial de CETEMIN Training, **quiero** enviar el mensaje generado directo al WhatsApp del cliente **para** no tener que copiar, buscar el chat y pegar cada vez.
+
+**Criterios de aceptación:**
+
+- Dado un celular válido (9 dígitos que empiezan con 9), cuando pulso **📲 Enviar por WhatsApp**, se abre `wa.me` en una pestaña nueva con el mensaje ya escrito.
+- El número se acepta con espacios, guiones o el `+51` delante: `938 381 902`, `938-381-902` y `+51 938381902` funcionan igual.
+- Si el celular está vacío o no es válido, no se abre nada y aparece un aviso claro junto al botón.
+- El mensaje enviado siempre usa los datos actuales del formulario, aunque no se haya pulsado **Generar**.
+
+**Cómo funciona:** el código vive en un módulo nuevo, `js/whatsapp.js`, con funciones puras:
+
+```js
+export function crearEnlaceWhatsApp(celular, mensaje) {
+  return `https://wa.me/51${celular}?text=${encodeURIComponent(mensaje)}`;
+}
+```
+
+`encodeURIComponent` convierte espacios, tildes, `¿` y comas en un formato seguro para un enlace (por ejemplo, `interés` → `inter%C3%A9s`). El celular **no se guarda** en `localStorage`: es un dato personal del cliente y solo se usa en ese momento.
 
 ## La clase `Template`
 
