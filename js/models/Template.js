@@ -1,9 +1,10 @@
 // =========================================================
 // Pulso Training · Plantillas de WhatsApp para asesores
 // Modelo: qué es una plantilla
+// C16 · `export`: este archivo COMPARTE la clase; state.js la trae con import
 // =========================================================
 
-class Template {
+export class Template {
   constructor(titulo, mensaje, hashtags) {
     // Lab 14 · id único: lo necesitan editar y eliminar para saber CUÁL plantilla es.
     // Date.now() + un número al azar evita que dos plantillas creadas en el mismo milisegundo choquen.

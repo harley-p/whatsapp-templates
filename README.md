@@ -9,12 +9,66 @@ Forma parte de *Pulso Training* (Proyecto High Potential 2026) y se construye du
 ## Cómo usarlo
 
 1. **Nueva plantilla:** escribe un título, uno o varios hashtags y el mensaje usando `{nombre}` y `{curso}`.
-2. **Editar / Eliminar:** cada tarjeta tiene ✏️ **Editar** (carga la plantilla en el formulario) y 🗑️ **Eliminar** (pide confirmación).
-3. **Filtrar:** escribe en el buscador (ej. `vent`) o haz clic en un hashtag del **Resumen** para ver solo esas plantillas.
-4. **Usar plantilla:** elige la plantilla, escribe el nombre del cliente y el curso, y pulsa **Generar**.
-5. Pulsa **📋 Copiar** y pega el mensaje en WhatsApp.
+2. **Editar / Eliminar:** cada tarjeta tiene ✏️ **Editar** (carga la plantilla en el formulario) y 🗑️ **Eliminar** (pide confirmación en una ventana propia).
+3. **Filtrar:** escribe en el buscador (ej. `vent`) o haz clic en un hashtag del **Resumen** para ver solo esas plantillas. La **✕** limpia el filtro.
+4. **Ordenar:** elige **Más recientes**, **Más antiguas** o **Título (A–Z)**.
+5. **Usar plantilla:** elige la plantilla, escribe el nombre del cliente y el curso, y pulsa **Generar**.
+6. Pulsa **📋 Copiar** y pega el mensaje en WhatsApp.
 
-> Las plantillas y el filtro **se guardan solos** en este navegador: sobreviven al recargar o cerrar la pestaña. **Vaciar todo** borra todo (pide confirmación).
+> Las plantillas, el filtro y el orden **se guardan solos** en este navegador: sobreviven al recargar o cerrar la pestaña. **Vaciar todo** borra todo (pide confirmación).
+
+## Cómo abrirlo en tu computadora
+
+La app usa **módulos ESM**, y los navegadores no cargan módulos desde un archivo abierto con doble clic (`file://`). Hay que servirla por HTTP:
+
+```powershell
+cd C:\dev\harley-p\whatsapp-templates
+python -m http.server 5500
+```
+
+y abrir `http://localhost:5500`. También sirve la extensión **Live Server** de VS Code. En GitHub Pages funciona sin hacer nada.
+
+## Arquitectura modular (ESM · Lab 16)
+
+El código está repartido en archivos con **una responsabilidad cada uno**. Se comunican con `export` / `import`, sin variables globales. `index.html` carga **un solo** script:
+
+```html
+<script type="module" src="js/app.js"></script>
+```
+
+```
+js/
+├── app.js               ← arranque: carga el estado guardado y hace el primer render()
+├── state.js             ← estado central, CRUD inmutable, métodos de texto, datos derivados, orden
+├── storage.js           ← localStorage + JSON (guardar / cargar, con try/catch)
+├── ui.js                ← todo lo que toca el DOM: render(), modal, formulario, listeners
+└── models/Template.js   ← la clase Template
+```
+
+| Archivo | Exporta | Toca el DOM | Toca localStorage |
+|---|---|---|---|
+| `models/Template.js` | `Template` | No | No |
+| `state.js` | `state`, `agregarPlantilla`, `quitarPlantilla`, `editarPlantilla`, `vaciarPlantillas`, `normalizarHashtag(s)`, `generarMensajeFinal`, `contarPorHashtag`, `plantillasVisibles` | No | No |
+| `storage.js` | `CLAVE`, `CLAVE_FILTRO`, `CLAVE_ORDEN`, `guardar`, `cargar`, `cargarFiltro`, `cargarOrden`, `contarVisita` | No | **Sí** |
+| `ui.js` | `render`, `mostrarVisitas` | **Sí** | No (llama a `guardar()`) |
+| `app.js` | nada: solo importa y arranca | No | No |
+
+Quién importa a quién:
+
+```
+app.js ──► state.js   ──► models/Template.js
+       ──► storage.js ──► state.js
+       ──► ui.js      ──► state.js + storage.js
+```
+
+**Lo que se gana:**
+
+- **Ya no importa el orden de los `<script>`:** los `import` arman el rompecabezas solos.
+- **Cada archivo tiene su propio ámbito:** no hay choques de variables globales. En la consola, `state` ya no existe: solo lo ven los módulos que lo importan.
+- **Lo que no se exporta queda privado:** `ordenar()` vive en `state.js`; los listeners, el modal y `eliminarPlantilla()` viven en `ui.js`.
+- **Separación de responsabilidades:** `guardar()` solo persiste y devuelve `true`/`false`; el mensaje "Guardado ✓" lo pinta `render()` en `ui.js`.
+
+Ejemplo: agregar el orden (HU4) solo tocó `state.js` (la lógica) y `ui.js` (el selector), sin enredar el resto.
 
 ## La clase `Template`
 
@@ -28,7 +82,7 @@ Archivo: `js/models/Template.js`. Es el molde de cada plantilla.
 | `hashtags` | Lista de etiquetas ya normalizadas | `["#bienvenida", "#ventas"]` |
 | `fecha` | Momento de creación (`new Date()`), automático | se muestra como `14/12/2026` con `toLocaleDateString("es-PE")` |
 
-Todas las plantillas viven en un **estado central** (`state = { plantillas, editandoId, filtro }`), la única fuente de verdad. Cada vez que el estado cambia se llama a `render()`, que limpia y redibuja las tarjetas y el selector.
+Todas las plantillas viven en un **estado central** (`state = { plantillas, editandoId, filtro, orden }`, en `js/state.js`), la única fuente de verdad. Cada vez que el estado cambia se llama a `render()`, que limpia y redibuja las tarjetas y el selector.
 
 ## Delegación de eventos (Lab 14)
 
@@ -37,7 +91,7 @@ Las tarjetas se borran y se vuelven a crear en cada `render()`. Si cada botón t
 ```js
 lista.addEventListener("click", function (e) {
   const id = e.target.dataset.id;                                          // data-id del botón pulsado
-  if (e.target.classList.contains("btn-eliminar")) { eliminarPlantilla(id); render(); }
+  if (e.target.classList.contains("btn-eliminar")) eliminarPlantilla(id);   // pide confirmación
   if (e.target.classList.contains("btn-editar"))   cargarEnFormulario(id);
 });
 ```
@@ -52,7 +106,7 @@ El mismo patrón se usa en el panel de Resumen: un listener atiende los clics en
 
 | Operación | Cómo | Por qué |
 |---|---|---|
-| Crear | `new Template(...)` + `push` | — |
+| Crear | `[...state.plantillas, new Template(...)]` | spread crea un array nuevo con la plantilla al final |
 | Eliminar | `state.plantillas.filter(p => p.id !== id)` | `.filter` crea un array nuevo **sin** esa plantilla |
 | Editar | `state.plantillas.map(p => p.id === id ? { ...p, ...cambios } : p)` | `.map` + spread crea un array nuevo con la plantilla actualizada **en su lugar** |
 
@@ -77,11 +131,36 @@ function contarPorHashtag(plantillas) {
 - Como una plantilla puede tener varios hashtags, cada uno suma por separado.
 - El total cuenta el **estado real**, no las plantillas filtradas: filtrar no cambia el total.
 
-El filtro funciona igual: `plantillasVisibles(state.plantillas, state.filtro)` devuelve una **vista** derivada con `.filter` y `.some`, sin modificar el estado.
+El filtro y el orden funcionan igual: `plantillasVisibles()` devuelve una **vista** derivada, sin modificar el estado. Primero **filtra** (`.filter` + `.some`) y luego **ordena**:
+
+```js
+function ordenar(plantillas) {
+  const copia = [...plantillas];   // .sort() MUTA el array: se copia antes
+  return state.orden === "antiguas"
+    ? copia.sort((a, b) => new Date(a.fecha) - new Date(b.fecha))   // más antiguas primero
+    : copia.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));  // más recientes primero
+}
+```
+
+El comparador `(a, b)` devuelve un número: negativo → `a` va antes; positivo → `b` va antes. El orden por título usa `a.titulo.localeCompare(b.titulo, "es")`, que respeta tildes y no distingue mayúsculas.
+
+## Confirmaciones y estados vacíos (Lab 16)
+
+**Modal propio y reutilizable.** En vez del `confirm()` del navegador hay una ventana hecha con HTML y Tailwind. `pedirConfirmacion(mensaje, accion)` guarda **qué hacer** en `accionPendiente` (una función) y muestra el modal quitando la clase `hidden`. **Cancelar** solo lo cierra; **Eliminar** ejecuta la acción guardada. El mismo modal sirve para borrar una plantilla o vaciarlas todas.
+
+- Se pide confirmación solo en acciones **irreversibles** (eliminar, vaciar), no al agregar ni editar.
+- Se cierra con **Cancelar**, con clic en el fondo oscuro o con **Escape**. El foco empieza en **Cancelar**, la opción segura.
+
+**Dos estados vacíos distintos:**
+
+| Situación | Cómo se detecta | Mensaje |
+|---|---|---|
+| No hay nada creado | `state.plantillas.length === 0` | 📭 "Aún no tienes plantillas. ¡Crea la primera!" |
+| Hay plantillas, pero el filtro no encuentra | `visibles.length === 0` | 🔍 "No se encontraron plantillas con \"xyz\"." + cómo salir |
 
 ## Persistencia con JSON y localStorage (Lab 15)
 
-Toda la persistencia vive en `js/persistence.js`, que se carga **antes** de `app.js`.
+Toda la persistencia vive en `js/storage.js` (en el Lab 15 se llamaba `persistence.js`).
 
 ### Cómo se guarda
 
@@ -93,12 +172,13 @@ function guardar() {
     ? localStorage.removeItem(CLAVE)                                   // nada que guardar: borra la clave
     : localStorage.setItem(CLAVE, JSON.stringify(state.plantillas));  // objeto → texto
   localStorage.setItem(CLAVE_FILTRO, state.filtro ?? "");            // el filtro ya es texto
+  localStorage.setItem(CLAVE_ORDEN, state.orden);
 }
 ```
 
 - Si no quedan plantillas se usa `removeItem`: así **Vaciar todo** deja el almacenamiento realmente limpio, no con `[]`.
 - El filtro va en una segunda clave y **sin** `JSON.stringify`, porque ya es texto.
-- `setItem` va dentro de `try/catch` por si el almacenamiento está lleno o bloqueado; el indicador `#estado` muestra "Guardado ✓", "Vacío" o el aviso de error.
+- `setItem` va dentro de `try/catch` por si el almacenamiento está lleno o bloqueado. `guardar()` devuelve `true`/`false` y `render()` muestra "Guardado ✓", "Vacío" o el aviso de error.
 
 ### Cómo se carga
 
@@ -133,6 +213,7 @@ JSON no guarda objetos `Date`: los convierte en texto (`"2026-12-14T…Z"`). Al 
 |---|---|
 | `whatsapp-templates` | Las plantillas, en JSON |
 | `whatsapp-templates-filtro` | El texto del buscador |
+| `whatsapp-templates-orden` | El orden elegido (Lab 16) |
 | `whatsapp-templates-visitas` | Cuántas veces se abrió la app (Logro 2) |
 
 Las plantillas de ejemplo solo se crean en la **primera** visita; si luego vacías todo, no vuelven a aparecer.
@@ -157,15 +238,17 @@ Las plantillas de ejemplo solo se crean en la **primera** visita; si luego vací
 
 ## Logros implementados
 
-- **Logro 1:** contador de caracteres en cada tarjeta.
-- **Logro 2:** mensajes largos recortados con `.slice()` y `…`.
-- **Logro 3:** dos variables, `{nombre}` y `{curso}`, con `.replaceAll()` encadenado.
+- **Lab 13 · Logro 1:** contador de caracteres en cada tarjeta.
+- **Lab 13 · Logro 2:** mensajes largos recortados con `.slice()` y `…`.
+- **Lab 13 · Logro 3:** dos variables, `{nombre}` y `{curso}`, con `.replaceAll()` encadenado.
+- **Lab 15:** botón **Ver JSON**, contador persistente de aperturas, fecha `editadaEl`.
+- **Lab 16:** cerrar el modal con clic fuera (y con Escape), orden alfabético con `localeCompare`, botón **✕** para limpiar el filtro.
 - **Extras:** varios hashtags por plantilla, sin repetidos; aviso "✅ Copiado"; el texto del usuario se muestra con `textContent` para que nunca se interprete como HTML.
 
 ## Tecnologías
 
 - HTML + Tailwind CSS (Play CDN)
-- JavaScript: `class`, estado central, patrón `render()`, métodos de String y `Date`
+- JavaScript con **módulos ESM** (`import` / `export`): `class`, estado central, patrón `render()`, CRUD inmutable, `.sort()` con comparador, métodos de String y `Date`
 - `localStorage` + `JSON.stringify` / `JSON.parse`
 - API del portapapeles (`navigator.clipboard.writeText`)
 - GitHub Pages
