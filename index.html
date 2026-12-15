@@ -11,7 +11,7 @@
   <header class="text-center mb-6">
     <p class="text-sm font-semibold uppercase tracking-wide text-amber-600">Pulso Training · CETEMIN Training</p>
     <h1 class="text-3xl font-bold text-slate-800">Mis Plantillas</h1>
-    <p class="text-slate-500">Mensajes de WhatsApp listos para tus clientes. Se guardan solos en este navegador. Usa <code class="text-emerald-700">{nombre}</code> y <code class="text-emerald-700">{curso}</code>.</p>
+    <p class="text-slate-500">Mensajes de WhatsApp listos para tus clientes. Se guardan solos en este navegador. Usa <code class="text-emerald-700">{nombre}</code>, <code class="text-emerald-700">{curso}</code>, <code class="text-emerald-700">{precio}</code>, <code class="text-emerald-700">{preventa}</code> y <code class="text-emerald-700">{horas}</code>.</p>
   </header>
 
   <!-- Dos columnas: formulario a la izquierda, tarjetas a la derecha -->
@@ -26,7 +26,7 @@
         <label for="hashtag" class="sr-only">Hashtags</label>
         <input id="hashtag" type="text" placeholder="hashtags (ej. ventas preventa)" class="p-2 border border-slate-300 rounded">
         <label for="mensaje" class="sr-only">Mensaje</label>
-        <textarea id="mensaje" rows="4" placeholder="Mensaje (usa {nombre} y {curso})" class="p-2 border border-slate-300 rounded"></textarea>
+        <textarea id="mensaje" rows="4" placeholder="Mensaje (usa {nombre}, {curso}, {precio}…)" class="p-2 border border-slate-300 rounded"></textarea>
         <button id="btn-guardar" class="bg-emerald-600 hover:brightness-110 text-white py-2 rounded transition">Agregar plantilla</button>
         <!-- HU2 · solo visible en modo edición -->
         <button id="btn-cancelar" type="button" class="hidden text-sm text-slate-500 hover:text-slate-700 underline">Cancelar edición</button>
@@ -46,8 +46,11 @@
         <!-- Logro 3 · segunda variable -->
         <label class="grid gap-1 text-xs text-slate-500">
           Curso
-          <input id="valorCurso" type="text" placeholder="ej. Train the Trainer" class="p-2 border border-slate-300 rounded text-slate-800">
+          <!-- HU propia 2 · list="lista-cursos": sugiere los cursos del catálogo mientras escribes -->
+          <input id="valorCurso" type="text" list="lista-cursos" autocomplete="off" placeholder="Escribe o elige un curso del catálogo" aria-describedby="info-curso" class="p-2 border border-slate-300 rounded text-slate-800">
         </label>
+        <datalist id="lista-cursos"></datalist>
+        <p id="info-curso" aria-live="polite" class="text-xs text-slate-500 -mt-2"></p>
         <!-- HU propia 1 · celular del cliente para enviar directo -->
         <label class="grid gap-1 text-xs text-slate-500">
           Celular del cliente (opcional)
@@ -58,6 +61,8 @@
         <!-- Resultado: el mensaje final y el botón copiar -->
         <div class="bg-slate-50 border border-slate-200 rounded p-3 grid gap-2">
           <p id="mensaje-final" aria-live="polite" class="text-sm text-slate-700 whitespace-pre-wrap min-h-[1.5rem]"></p>
+          <!-- HU propia 2 · avisa si quedó alguna variable sin reemplazar -->
+          <p id="aviso-variables" aria-live="polite" class="hidden text-xs text-amber-700 bg-amber-50 rounded px-2 py-1"></p>
           <div class="flex items-center justify-end gap-2">
             <span id="aviso-copia" aria-live="polite" class="text-xs text-emerald-700"></span>
             <button id="btn-copiar" class="text-xs text-emerald-700 hover:text-emerald-800 font-semibold">📋 Copiar</button>
