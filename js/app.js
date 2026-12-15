@@ -1,10 +1,10 @@
 // =========================================================
 // Pulso Training · Plantillas de WhatsApp para asesores
-// Lab 14 (Code 201): interacción y datos derivados
+// Lab 15 (Code 201): JSON y localStorage
 //
-// C13: crear y ver plantillas.  C14: editar, eliminar, estadísticas y filtro.
-// "El estado manda; la pantalla solo lo refleja."
-// Hoy todo vive en memoria: si recargas, se pierde (en C15 llega localStorage).
+// C13: crear y ver.  C14: editar, eliminar, estadísticas y filtro.
+// C15: las plantillas y el filtro se GUARDAN en el navegador (ver js/persistence.js).
+// "El estado en memoria se olvida; el estado persistido recuerda."
 // =========================================================
 
 
@@ -36,7 +36,9 @@ function eliminarPlantilla(id) {
 // HU2 · Editar con .map + spread: un array nuevo con la plantilla actualizada EN SU LUGAR
 function editarPlantilla(id, cambios) {
   state.plantillas = state.plantillas.map(p =>
-    p.id === id ? { ...p, ...cambios } : p   // { ...p } copia; ...cambios pisa título, mensaje y hashtags
+    // { ...p } copia; ...cambios pisa título, mensaje y hashtags
+    // Logro 3 · editadaEl: fecha de la última edición (también se persiste)
+    p.id === id ? { ...p, ...cambios, editadaEl: new Date() } : p
   );
 }
 
@@ -94,8 +96,13 @@ const lista = document.getElementById("listaPlantillas");
 const LARGO_TARJETA = 90;
 
 function crearTarjeta(plantilla) {
-  // new Date(): la fecha puede venir como texto (después de editar o, en C15, de JSON)
+  // ⚠️ JSON no guarda objetos Date: al cargar, fecha llega como TEXTO.
+  // new Date(...) la "rehidrata" para que toLocaleDateString funcione.
   const fechaTexto = new Date(plantilla.fecha).toLocaleDateString("es-PE");
+  // Logro 3 · si fue editada, se muestra también esa fecha
+  const editada = plantilla.editadaEl
+    ? `<span class="block text-[10px] text-amber-600">editada ${new Date(plantilla.editadaEl).toLocaleDateString("es-PE")}</span>`
+    : "";
   const texto = plantilla.mensaje.length > LARGO_TARJETA
     ? plantilla.mensaje.slice(0, LARGO_TARJETA) + "…"
     : plantilla.mensaje;
@@ -107,7 +114,7 @@ function crearTarjeta(plantilla) {
   li.innerHTML = `
     <div class="flex items-start justify-between gap-2">
       <strong class="titulo text-slate-800"></strong>
-      <span class="text-xs text-slate-400 shrink-0">${fechaTexto}</span>
+      <span class="text-xs text-slate-400 shrink-0 text-right">${fechaTexto}${editada}</span>
     </div>
     <p class="mensaje text-sm text-slate-600 mt-1 whitespace-pre-wrap"></p>
     <div class="etiquetas flex flex-wrap gap-1 mt-2"></div>
@@ -152,7 +159,8 @@ function render() {
   visibles.forEach(p => lista.appendChild(crearTarjeta(p)));
 
   renderSelector();
-  renderStats();   // HU3 · al final de render(): siempre al día
+  renderStats();   // al final de render(): siempre al día
+  guardar();       // C15 · HU1 · el estado ya cambió: persístelo (persistence.js)
 }
 
 // HU3 · Panel de estadísticas
@@ -287,7 +295,7 @@ botonCancelar.addEventListener("click", function () {
 const buscador = document.getElementById("buscador");
 
 buscador.addEventListener("input", function () {
-  state.filtro = buscador.value;   // el filtro también es parte del estado
+  state.filtro = buscador.value;   // el filtro también es parte del estado (y se persiste)
   render();
 });
 
@@ -326,22 +334,50 @@ document.getElementById("btn-copiar").addEventListener("click", async function (
 
 
 // ---------------------------------------------------------
-// Plantillas de ejemplo (viven en memoria: se recrean al recargar)
+// C15 · HU4 · Vaciar todo: limpiar el estado y renderizar (render → guardar → removeItem)
 // ---------------------------------------------------------
-agregarPlantilla(
-  "Bienvenida a un curso",
-  "Hola {nombre}, gracias por tu interés en {curso} de CETEMIN Training. Te comparto la información del curso. ¿Te gustaría que te reserve una vacante?",
-  normalizarHashtags("bienvenida ventas")
-);
-agregarPlantilla(
-  "Recordatorio de preventa",
-  "Hola {nombre}, te recuerdo que la preventa de {curso} vence esta semana. Aprovecha el precio especial e inscríbete hoy.",
-  normalizarHashtags("ventas preventa")
-);
-agregarPlantilla(
-  "Envío de certificado",
-  "Hola {nombre}, tu certificado de {curso} ya está disponible. Si tienes algún inconveniente para descargarlo, escríbeme por aquí.",
-  normalizarHashtags("soporte")
-);
+document.getElementById("btn-vaciar").addEventListener("click", function () {
+  if (state.plantillas.length === 0) return;
+  if (!confirm(`¿Borrar las ${state.plantillas.length} plantillas? No se puede deshacer.`)) return;
+  state.plantillas = [];
+  salirDeEdicion();
+  render();
+});
+
+// Logro 1 · Exportar: los datos "bonitos" (con sangría de 2 espacios) en la consola
+document.getElementById("btn-exportar").addEventListener("click", function () {
+  console.log(JSON.stringify(state.plantillas, null, 2));
+  mostrarEstado("JSON en la consola (F12)");
+});
+
+
+// ---------------------------------------------------------
+// Arranque: CARGAR el estado guardado y renderizar una vez
+// ---------------------------------------------------------
+const visitas = contarVisita();   // Logro 2
+document.getElementById("visitas").textContent = `Abriste la app ${visitas} ${visitas === 1 ? "vez" : "veces"}`;
+
+state.plantillas = cargar();                 // HU2 · JSON.parse (con try/catch)
+state.filtro = cargarFiltro();               // HU5 · el filtro guardado
+buscador.value = state.filtro;               //       y reflejado en el buscador
+
+// Plantillas de ejemplo SOLO en la primera visita: si después vacías todo, no reaparecen
+if (visitas === 1 && state.plantillas.length === 0) {
+  agregarPlantilla(
+    "Bienvenida a un curso",
+    "Hola {nombre}, gracias por tu interés en {curso} de CETEMIN Training. Te comparto la información del curso. ¿Te gustaría que te reserve una vacante?",
+    normalizarHashtags("bienvenida ventas")
+  );
+  agregarPlantilla(
+    "Recordatorio de preventa",
+    "Hola {nombre}, te recuerdo que la preventa de {curso} vence esta semana. Aprovecha el precio especial e inscríbete hoy.",
+    normalizarHashtags("ventas preventa")
+  );
+  agregarPlantilla(
+    "Envío de certificado",
+    "Hola {nombre}, tu certificado de {curso} ya está disponible. Si tienes algún inconveniente para descargarlo, escríbeme por aquí.",
+    normalizarHashtags("soporte")
+  );
+}
 
 render();

@@ -11,7 +11,7 @@
   <header class="text-center mb-6">
     <p class="text-sm font-semibold uppercase tracking-wide text-amber-600">Pulso Training · CETEMIN Training</p>
     <h1 class="text-3xl font-bold text-slate-800">Mis Plantillas</h1>
-    <p class="text-slate-500">Mensajes de WhatsApp listos para tus clientes. Usa <code class="text-emerald-700">{nombre}</code> y <code class="text-emerald-700">{curso}</code>.</p>
+    <p class="text-slate-500">Mensajes de WhatsApp listos para tus clientes. Se guardan solos en este navegador. Usa <code class="text-emerald-700">{nombre}</code> y <code class="text-emerald-700">{curso}</code>.</p>
   </header>
 
   <!-- Dos columnas: formulario a la izquierda, tarjetas a la derecha -->
@@ -80,11 +80,26 @@
 
       <!-- La lista: el JS la pinta (empieza vacía). Un solo listener aquí atiende todas las tarjetas -->
       <ul id="listaPlantillas" class="grid gap-3 sm:grid-cols-2 content-start"></ul>
+
+      <!-- C15 · HU4 · Barra de acciones: indicador de guardado a la izquierda, "Vaciar todo" a la derecha -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 mt-1">
+        <div class="flex items-center gap-2">
+          <p id="estado" role="status" class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Listo</p>
+          <!-- Logro 2 · contador persistente -->
+          <p id="visitas" class="text-xs text-slate-400"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <!-- Logro 1 · exportar el JSON a la consola -->
+          <button id="btn-exportar" type="button" class="text-xs px-3 py-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Ver JSON</button>
+          <button id="btn-vaciar" type="button" class="text-xs px-3 py-1.5 rounded-md border border-red-200 text-red-600 hover:bg-red-50 transition">Vaciar todo</button>
+        </div>
+      </div>
     </div>
 
   </div>
 
   <script src="js/models/Template.js"></script>
+  <script src="js/persistence.js"></script>   <!-- ← C15: antes de app.js -->
   <script src="js/app.js"></script>
 </body>
 </html>
