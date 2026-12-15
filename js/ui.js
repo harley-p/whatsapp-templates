@@ -14,6 +14,7 @@ import {
   contarPorHashtag, plantillasVisibles
 } from "./state.js";
 import { guardar } from "./storage.js";
+import { limpiarCelular, esCelularValido, crearEnlaceWhatsApp } from "./whatsapp.js";   // HU propia 1
 
 // Con type="module" el script se ejecuta cuando el HTML ya está listo:
 // estos getElementById siempre encuentran sus elementos.
@@ -341,23 +342,49 @@ selectorOrden.addEventListener("change", function (evento) {
 // =========================================================
 const salida = document.getElementById("mensaje-final");
 const avisoCopia = document.getElementById("aviso-copia");
+const avisoEnvio = document.getElementById("aviso-envio");
 
-document.getElementById("btn-generar").addEventListener("click", function () {
+// Arma el mensaje con lo que hay AHORA en el formulario (o null si no hay plantilla).
+// La usan "Generar" y "Enviar": así nunca se envía un mensaje desactualizado.
+function generarDesdeFormulario() {
   const plantilla = state.plantillas.find(p => p.id === selector.value);
   if (!plantilla) {
     salida.textContent = "Primero crea una plantilla.";
-    return;
+    return null;
   }
   const nombre = document.getElementById("valorNombre").value.trim();
   const curso = document.getElementById("valorCurso").value.trim();
-  salida.textContent = generarMensajeFinal(plantilla, nombre, curso);
+  const mensajeFinal = generarMensajeFinal(plantilla, nombre, curso);
+  salida.textContent = mensajeFinal;
   avisoCopia.textContent = "";
-});
+  return mensajeFinal;
+}
+
+document.getElementById("btn-generar").addEventListener("click", generarDesdeFormulario);
 
 document.getElementById("btn-copiar").addEventListener("click", async function () {
   if (salida.textContent === "") return;
   await navigator.clipboard.writeText(salida.textContent);
   avisoCopia.textContent = "✅ Copiado";
+});
+
+// HU propia 1 · Enviar por WhatsApp: valida el celular y abre wa.me con el mensaje ya escrito
+document.getElementById("btn-enviar").addEventListener("click", function () {
+  const mensajeFinal = generarDesdeFormulario();
+  if (!mensajeFinal) return;
+
+  const celular = limpiarCelular(document.getElementById("valorCelular").value);
+  if (!esCelularValido(celular)) {
+    avisoEnvio.textContent = "⚠️ Escribe un celular de 9 dígitos que empiece con 9.";
+    avisoEnvio.classList.add("text-red-600");
+    document.getElementById("valorCelular").focus();
+    return;
+  }
+
+  avisoEnvio.textContent = `Abriendo WhatsApp para +51 ${celular}…`;
+  avisoEnvio.classList.remove("text-red-600");
+  // "_blank": nueva pestaña · "noopener": esa pestaña no puede controlar esta
+  window.open(crearEnlaceWhatsApp(celular, mensajeFinal), "_blank", "noopener");
 });
 
 // C15 · Logro 1 · Ver el JSON "bonito" en la consola
